@@ -33,9 +33,16 @@ public class AuthController(ZrobimDbContext db, IPasswordHasher<User> passwordHa
             return ValidationProblem(ModelState);
         }
 
+        var email = NormalizeEmail(request.Email);
+        if (email.EndsWith(PresentationAccounts.Domain, StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(nameof(request.Email), "Укажите другой email.");
+            return ValidationProblem(ModelState);
+        }
+
         var user = new User
         {
-            Email = NormalizeEmail(request.Email),
+            Email = email,
             Phone = NullIfBlank(request.Phone),
             FirstName = request.FirstName.Trim(),
             LastName = NullIfBlank(request.LastName),

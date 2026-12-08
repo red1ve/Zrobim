@@ -224,6 +224,17 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav.show { display: flex; }
+  .bottom-nav.presentation-nav { height: calc(var(--nav-h) + 52px); padding-top: 52px; }
+  body:has(.presentation-nav.show) .app-page { padding-bottom: calc(var(--nav-h) + 76px); }
+  body:has(.presentation-nav.show) #toast { bottom: calc(var(--nav-h) + 72px); }
+  .presentation-roles {
+    position: absolute; inset: 4px 12px auto;
+    display: flex; justify-content: center; gap: 8px;
+  }
+  .presentation-roles[hidden], #presentation-book[hidden] { display: none; }
+  .presentation-roles .btn { flex: 1; max-width: 180px; min-height: 44px; }
+  .presentation-roles .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #presentation-book { margin-bottom: 12px; }
   .nav-item {
     flex: 1;
     display: flex;
@@ -759,11 +770,11 @@
 
 <div class="screen center" id="screen-login">
   <h1>Вход</h1>
-  <p class="subtitle">Войдите по email и паролю</p>
+  <p class="subtitle">Войдите по логину и паролю</p>
   <form class="card" id="login-form">
     <div class="field">
-      <label for="login-email">Email</label>
-      <input id="login-email" name="email" type="email" autocomplete="username" maxlength="255" required>
+      <label for="login-email">Email или логин</label>
+      <input id="login-email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="255" required>
     </div>
     <div class="field">
       <label for="login-password">Пароль</label>
@@ -844,6 +855,7 @@
       </div>
       <button class="btn sm ghost" type="button" id="catalog-search-reset">Все категории</button>
     </form>
+    <button class="btn full" type="button" id="presentation-book" hidden>Тестовая запись к Анне</button>
     <section id="catalog-content" aria-label="Каталог услуг"></section>
   </div>
 </div>
@@ -958,6 +970,10 @@
 </div>
 
 <nav class="bottom-nav" id="bottom-nav" aria-label="Разделы приложения">
+  <div class="presentation-roles" id="presentation-roles" role="group" aria-label="Роль для показа" hidden>
+    <button class="btn sm" id="presentation-client" type="button" aria-pressed="false">Клиент</button>
+    <button class="btn sm" id="presentation-master" type="button" aria-pressed="false">Мастер</button>
+  </div>
   <button class="nav-item" type="button" data-screen="home"><span class="ico">🏠</span>Услуги</button>
   <button class="nav-item" type="button" data-screen="bookings"><span class="ico">📋</span>Записи</button>
   <button class="nav-item" type="button" data-screen="cabinet" id="cabinet-nav" hidden><span class="ico">⚙️</span>Кабинет</button>

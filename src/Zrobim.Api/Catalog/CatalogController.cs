@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Zrobim.Api.Data;
 using Zrobim.Api.Schedule;
 
@@ -110,7 +112,7 @@ public class CatalogController(ZrobimDbContext db) : ControllerBase
     public async Task<ActionResult<ServiceAvailability>> GetAvailability(
         Guid serviceId, [FromServices] AvailabilityService availability, CancellationToken ct)
     {
-        var service = await VisibleServices
+        var service = await VisibleServices.Union(db.Services.BookableBy(User.FindFirstValue(JwtRegisteredClaimNames.Email)))
             .Where(s => s.Id == serviceId)
             .Select(s => new { s.MasterId, s.DurationMinutes })
             .SingleOrDefaultAsync(ct);

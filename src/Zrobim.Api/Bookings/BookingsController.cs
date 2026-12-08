@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +46,8 @@ public class BookingsController(ZrobimDbContext db, AvailabilityService availabi
     [HttpPost]
     public async Task<ActionResult<BookingResponse>> Create(CreateBookingRequest request, CancellationToken ct)
     {
-        var masterId = await db.Services.VisibleInCatalog().Where(s => s.Id == request.ServiceId)
+        var bookable = db.Services.BookableBy(User.FindFirstValue(JwtRegisteredClaimNames.Email));
+        var masterId = await bookable.Where(s => s.Id == request.ServiceId)
             .Select(s => (Guid?)s.MasterId).SingleOrDefaultAsync(ct);
         if (masterId is null)
             return Problem(statusCode: StatusCodes.Status404NotFound, title: "Услуга больше недоступна.");
@@ -53,7 +56,7 @@ public class BookingsController(ZrobimDbContext db, AvailabilityService availabi
         await MasterWriteLock.AcquireAsync(db, masterId.Value, ct);
 
 
-        var service = await db.Services.VisibleInCatalog()
+        var service = await bookable
             .Where(s => s.Id == request.ServiceId)
             .Select(s => new
             {

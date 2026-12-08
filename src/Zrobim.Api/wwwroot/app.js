@@ -79,6 +79,7 @@ const appScreens = ['home', 'bookings', 'profile', 'cabinet', 'notifications', '
 const roleNames = { CLIENT: 'Клиент', MASTER: 'Мастер', ADMIN: 'Администратор' };
 let session = null;
 let currentRole = null;
+let isPresentation = false;
 let signingIn = false;
 let toastTimer;
 
@@ -149,13 +150,15 @@ async function apiRequest(path, { body, token, signal, method = body ? 'POST' : 
 
 function renderUser(user) {
   currentRole = user.role;
+  isPresentation = user.email.endsWith('@presentation.zrobim.example');
+  renderPresentationControls();
   document.getElementById('favorites-open').hidden = currentRole !== 'CLIENT';
   document.getElementById('cabinet-nav').hidden = !['MASTER', 'ADMIN'].includes(currentRole);
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
   document.getElementById('greet-name').textContent = user.firstName;
   document.getElementById('profile-name').textContent = name;
   document.getElementById('profile-role').textContent = roleNames[user.role] ?? user.role;
-  document.getElementById('profile-email').textContent = user.email;
+  document.getElementById('profile-email').textContent = isPresentation ? 'Демонстрационный аккаунт' : user.email;
   document.getElementById('profile-phone').textContent = user.phone || '—';
   document.getElementById('profile-subscription').hidden = currentRole !== 'MASTER';
 }
@@ -163,6 +166,8 @@ function renderUser(user) {
 function logout() {
   currentRole = null;
   session = null;
+  isPresentation = false;
+  renderPresentationControls();
   document.getElementById('favorites-open').hidden = true;
   refreshNotificationBadge();
   document.getElementById('cabinet-nav').hidden = true;
@@ -197,7 +202,12 @@ async function submitAuth(event) {
   const submit = form.querySelector('button[type="submit"]');
   const fields = Object.fromEntries(new FormData(form));
   const isRegistration = form.id === 'register-form';
-  const body = { email: fields.email.trim(), password: fields.password };
+  const login = fields.email.trim();
+  const isPresentationLogin = !isRegistration && ['админ', 'admin'].includes(login.toLowerCase());
+  const path = isRegistration ? '/api/auth/register' : isPresentationLogin ? '/api/presentation/login' : '/api/auth/login';
+  const body = isPresentationLogin
+    ? { login, password: fields.password }
+    : { email: login, password: fields.password };
 
   if (isRegistration) {
     body.firstName = fields.firstName.trim();
@@ -210,13 +220,10 @@ async function submitAuth(event) {
   submit.disabled = true;
   form.setAttribute('aria-busy', 'true');
   try {
-    const result = await apiRequest(isRegistration ? '/api/auth/register' : '/api/auth/login', { body });
-    const { accessToken, expiresAt, user } = result;
-    session = { accessToken, expiresAt };
-    savePreference(sessionKey, JSON.stringify(session));
+    const result = await apiRequest(path, { body });
+    saveSession(result);
     form.reset();
     document.getElementById('toast').classList.remove('show');
-    renderUser(user);
     showScreen('home');
   } catch (error) {
     showError(error.message);
@@ -225,6 +232,53 @@ async function submitAuth(event) {
     submit.disabled = false;
     form.removeAttribute('aria-busy');
   }
+}
+
+function saveSession({ accessToken, expiresAt, user }) {
+  session = { accessToken, expiresAt };
+  savePreference(sessionKey, JSON.stringify(session));
+  renderUser(user);
+}
+
+function renderPresentationControls() {
+  document.getElementById('bottom-nav').classList.toggle('presentation-nav', isPresentation);
+  document.getElementById('presentation-roles').hidden = !isPresentation;
+  document.getElementById('presentation-book').hidden = !isPresentation || currentRole !== 'CLIENT';
+  for (const role of ['CLIENT', 'MASTER']) {
+    const button = document.getElementById('presentation-' + role.toLowerCase());
+    const selected = currentRole === role;
+    button.setAttribute('aria-pressed', String(selected));
+    button.classList.toggle('ghost', !selected);
+  }
+}
+
+async function switchPresentationRole(role) {
+  if (!session || !isPresentation || role === currentRole || signingIn) return;
+  const activeSession = session;
+  signingIn = true;
+  const controls = document.getElementById('presentation-roles');
+  controls.setAttribute('aria-busy', 'true');
+  try {
+    const result = await apiRequest('/api/presentation/switch', { token: activeSession.accessToken, body: { role } });
+    if (session !== activeSession) return;
+    saveSession(result);
+    showScreen('bookings');
+  } catch (error) {
+    if (session !== activeSession) return;
+    if (error.status === 401) logout();
+    showError(error.message);
+  } finally {
+    signingIn = false;
+    controls.removeAttribute('aria-busy');
+  }
+}
+
+function openPresentationBooking() {
+  if (!session || !isPresentation || currentRole !== 'CLIENT') return;
+  const content = catalogPage('Тестовая запись', showCategories);
+  return loadScreenContent('/api/presentation/service', content, ({ master, service }) =>
+    showService(master, [master.firstName, master.lastName].filter(Boolean).join(' '),
+      { ...service, isPresentationService: true }, showCategories), session.accessToken);
 }
 
 const catalog = document.getElementById('catalog-content');
@@ -473,7 +527,7 @@ function showService(master, name, service, back) {
   details.append(catalogElement('p', 'catalog-description', masterRatingText(master)));
   details.append(catalogElement('p', 'catalog-description', serviceLocation(master, service)));
   if (service.description) details.append(catalogElement('p', 'catalog-description', service.description));
-  if (currentRole === 'CLIENT') details.append(favoriteButton(master.id));
+  if (currentRole === 'CLIENT' && !service.isPresentationService) details.append(favoriteButton(master.id));
   content.append(details);
   content.append(catalogElement('h3', 'section-title', 'Свободное время на 7 дней'));
   const availability = catalogElement('div', 'catalog-availability');
@@ -481,9 +535,9 @@ function showService(master, name, service, back) {
 
   const refreshTimes = () => showService(master, name, service, back);
   return loadScreenContent('/api/catalog/services/' + service.id + '/availability', availability,
-    result => renderAvailability(availability, result, currentRole === 'CLIENT'
+    result => renderAvailability(availability, result, currentRole === 'CLIENT' && (!isPresentation || service.isPresentationService)
       ? (slot, when) => showBookingForm(master, name, service, slot, when, refreshTimes)
-      : null));
+      : null), isPresentation && service.isPresentationService ? session?.accessToken : undefined);
 }
 
 function renderAvailability(content, { timeZone, slots }, selectSlot) {
@@ -792,6 +846,9 @@ document.getElementById('catalog-search-reset').addEventListener('click', () => 
 document.getElementById('favorites-open').addEventListener('click', () => showFavorites());
 document.getElementById('bookings-refresh').addEventListener('click', () => loadBookings());
 document.getElementById('logout').addEventListener('click', logout);
+document.getElementById('presentation-client').addEventListener('click', () => switchPresentationRole('CLIENT'));
+document.getElementById('presentation-master').addEventListener('click', () => switchPresentationRole('MASTER'));
+document.getElementById('presentation-book').addEventListener('click', openPresentationBooking);
 document.getElementById('login-form').addEventListener('submit', submitAuth);
 document.getElementById('register-form').addEventListener('submit', submitAuth);
 initNotifications();

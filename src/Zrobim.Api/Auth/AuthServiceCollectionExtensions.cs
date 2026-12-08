@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Zrobim.Api.Data;
 using Zrobim.Api.Users;
 
@@ -71,6 +72,12 @@ public static class AuthServiceCollectionExtensions
         }
 
         var db = context.HttpContext.RequestServices.GetRequiredService<ZrobimDbContext>();
+        if (PresentationAccounts.TryGetPair(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Email), out _) &&
+            !PresentationAccounts.Enabled(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>()))
+        {
+            context.Fail("Presentation access is disabled.");
+            return;
+        }
         var isActive = await db.Users
             .Where(u => u.Id == userId)
             .Select(u => (bool?)u.IsActive)
