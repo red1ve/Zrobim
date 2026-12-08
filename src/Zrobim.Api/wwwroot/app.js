@@ -75,7 +75,7 @@ function clearSavedSession() {
   try { sessionStorage.removeItem(sessionKey); } catch {}
 }
 
-const appScreens = ['home', 'bookings', 'profile', 'cabinet', 'notifications', 'calendar', 'payment'];
+const appScreens = ['home', 'bookings', 'profile', 'cabinet', 'notifications', 'calendar', 'payment', 'chat'];
 const roleNames = { CLIENT: 'Клиент', MASTER: 'Мастер', ADMIN: 'Администратор' };
 let session = null;
 let currentRole = null;
@@ -83,6 +83,7 @@ let signingIn = false;
 let toastTimer;
 
 function showScreen(screen, bookingId) {
+  if (screen !== 'chat') closeBookingChat();
   document.querySelectorAll('.screen').forEach(element => {
     element.classList.toggle('active', element.id === 'screen-' + screen);
   });
@@ -91,7 +92,7 @@ function showScreen(screen, bookingId) {
   document.getElementById('catalog-greeting').hidden = !session;
   document.querySelectorAll('.nav-item').forEach(button => {
     const activeScreen = screen === 'calendar' ? 'cabinet' : screen === 'payment'
-      ? (currentRole === 'MASTER' ? 'cabinet' : 'bookings') : screen;
+      ? (currentRole === 'MASTER' ? 'cabinet' : 'bookings') : screen === 'chat' ? 'bookings' : screen;
     const active = button.dataset.screen === activeScreen;
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page');
@@ -372,6 +373,7 @@ function showSearchResults(filters, page = 1) {
       info.append(catalogElement('span', 'name', service.name));
       info.append(catalogElement('span', 'line', [name, master.city].filter(Boolean).join(' · ')));
       info.append(catalogElement('span', 'line', categoryName + ' · ' + serviceSummary(service)));
+      info.append(catalogElement('span', 'line', masterRatingText(master)));
       button.append(info, catalogElement('span', 'arrow', '›'));
       content.append(button);
     }
@@ -417,6 +419,8 @@ function serviceSummary(service) {
 }
 
 function masterRatingText(master) {
+  if (!master.reviewsCount && master.demoRating != null)
+    return '★ ' + master.demoRating.toLocaleString('ru-BY', { minimumFractionDigits: 1 }) + ' из 5 · Демо-рейтинг';
   return master.reviewsCount
     ? '★ ' + master.rating.toLocaleString('ru-BY') + ' · отзывов: ' + master.reviewsCount
     : 'Пока без отзывов';
@@ -466,6 +470,7 @@ function showService(master, name, service, back) {
   const details = catalogElement('div', 'card catalog-details');
   details.append(catalogElement('p', 'catalog-name', serviceSummary(service)));
   details.append(catalogElement('p', 'catalog-description', 'Мастер: ' + name));
+  details.append(catalogElement('p', 'catalog-description', masterRatingText(master)));
   details.append(catalogElement('p', 'catalog-description', serviceLocation(master, service)));
   if (service.description) details.append(catalogElement('p', 'catalog-description', service.description));
   if (currentRole === 'CLIENT') details.append(favoriteButton(master.id));
@@ -679,6 +684,11 @@ function renderBookings(content, bookings, isMaster, bookingId) {
             return runBookingAction('/api/bookings/' + booking.id + '/cancel', actions);
         }));
       }
+      card.append(actions);
+    }
+    if (['CONFIRMED', 'COMPLETED', 'DISPUTED', 'CLIENT_NO_SHOW'].includes(booking.status)) {
+      const actions = catalogElement('div', 'booking-actions');
+      actions.append(catalogButton('btn sm ghost', 'Открыть чат', () => openBookingChat(booking.id, name)));
       card.append(actions);
     }
     content.append(card);

@@ -32,7 +32,7 @@ public class FavoritesController(ZrobimDbContext db) : ControllerBase
                         f.Master.City, f.Master.Description, f.Master.Rating, f.Master.ReviewsCount,
                         f.Master.ShowAddressInCatalog &&
                         visible.Any(s => s.MasterId == f.MasterId && s.LocationType == LocationType.MasterPlace)
-                            ? f.Master.Address : null)
+                            ? f.Master.Address : null, DemoRating.ForProfile(f.Master.UserId, f.Master.User.Email))
                     : null))
             .ToListAsync(ct);
 

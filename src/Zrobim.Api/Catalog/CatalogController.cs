@@ -63,7 +63,8 @@ public class CatalogController(ZrobimDbContext db) : ControllerBase
             .Select(s => new CatalogSearchResult(s.Category.Name,
                 new CatalogMaster(s.MasterId, s.Master.User.FirstName, s.Master.User.LastName,
                     s.Master.City, s.Master.Description, s.Master.Rating, s.Master.ReviewsCount,
-                    s.Master.ShowAddressInCatalog && s.LocationType == LocationType.MasterPlace ? s.Master.Address : null),
+                    s.Master.ShowAddressInCatalog && s.LocationType == LocationType.MasterPlace ? s.Master.Address : null,
+                    DemoRating.ForProfile(s.Master.UserId, s.Master.User.Email)),
                 new CatalogService(s.Id, s.Name, s.Description, s.Price, "BYN", s.DurationMinutes, s.LocationType)))
             .ToListAsync(ct);
 
@@ -85,7 +86,7 @@ public class CatalogController(ZrobimDbContext db) : ControllerBase
             .Select(m => new CatalogMaster(m.Id, m.User.FirstName, m.User.LastName,
                 m.City, m.Description, m.Rating, m.ReviewsCount,
                 m.ShowAddressInCatalog && services.Any(s => s.MasterId == m.Id && s.LocationType == LocationType.MasterPlace)
-                    ? m.Address : null))
+                    ? m.Address : null, DemoRating.ForProfile(m.UserId, m.User.Email)))
             .ToListAsync(ct);
     }
 
@@ -124,7 +125,7 @@ public class CatalogController(ZrobimDbContext db) : ControllerBase
 public sealed record CatalogCategory(Guid Id, string Name, int MasterCount = 0, int ServiceCount = 0);
 
 public sealed record CatalogMaster(Guid Id, string FirstName, string? LastName,
-    string? City, string? Description, decimal Rating, int ReviewsCount, string? PublicAddress);
+    string? City, string? Description, decimal Rating, int ReviewsCount, string? PublicAddress, decimal? DemoRating);
 
 public sealed record CatalogService(Guid Id, string Name, string? Description,
     decimal Price, string Currency, int DurationMinutes, LocationType LocationType);

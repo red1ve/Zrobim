@@ -83,10 +83,17 @@ ON CONFLICT DO NOTHING;
 UPDATE users SET last_name = 'Соколова', updated_at = now()
 WHERE id = 'c8140b79-0b31-4888-a849-57b68d6f8a31' AND last_name = 'Демо';
 
-INSERT INTO masters (user_id, description, city, verification_status)
-SELECT p.user_id, p.description, p.city, 'APPROVED'
-FROM zrobim_showcase_people p JOIN users u ON u.id = p.user_id AND u.email = p.email AND u.role = 'MASTER'
-ON CONFLICT (user_id) DO NOTHING;
+-- Set initial hours only for new profiles. Startup must preserve edited workdays.
+WITH new_masters AS (
+  INSERT INTO masters (user_id, description, city, verification_status)
+  SELECT p.user_id, p.description, p.city, 'APPROVED'
+  FROM zrobim_showcase_people p JOIN users u ON u.id = p.user_id AND u.email = p.email AND u.role = 'MASTER'
+  ON CONFLICT (user_id) DO NOTHING
+  RETURNING id
+)
+INSERT INTO master_working_hours (master_id, day_of_week, start_time, end_time)
+SELECT m.id, day, '09:00', '18:00' FROM new_masters m
+CROSS JOIN generate_series(1, 6) AS day;
 
 UPDATE masters SET description = 'Порядок дома без лишних хлопот. Привезу необходимые средства и инвентарь.', updated_at = now()
 WHERE user_id = 'c8140b79-0b31-4888-a849-57b68d6f8a31'
@@ -125,11 +132,5 @@ JOIN categories c ON c.name = p.category
 JOIN zrobim_showcase_services d ON d.category = p.category
 CROSS JOIN (VALUES (1), (2)) AS variant(n)
 ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO master_working_hours (master_id, day_of_week, start_time, end_time)
-SELECT m.id, day, '09:00', '18:00'
-FROM masters m JOIN zrobim_showcase_people p ON p.user_id = m.user_id
-CROSS JOIN generate_series(1, 6) AS day
-ON CONFLICT (master_id, day_of_week) DO NOTHING;
 
 COMMIT;

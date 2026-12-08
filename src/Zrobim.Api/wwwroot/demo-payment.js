@@ -26,7 +26,7 @@ function openDemoPayment(booking) {
   form.append(methods);
   const status = catalogElement('p', 'catalog-description');
   status.setAttribute('role', 'status');
-  const button = catalogElement('button', 'btn full', 'Оплатить');
+  const button = catalogElement('button', 'btn full', 'Оплатить ' + formatPrice(booking.price, booking.currency));
   button.type = 'submit';
   form.append(status, button);
   form.addEventListener('submit', event => {
@@ -59,6 +59,8 @@ async function submitDemoPayment(booking, form, button, status, content) {
     summary.append(catalogElement('p', 'demo-payment-amount', formatPrice(receipt.amount, receipt.currency)));
     summary.append(catalogElement('p', 'catalog-description', demoPaymentMethods[receipt.method]));
     summary.append(catalogElement('p', 'catalog-description', 'Демонстрационная оплата. Списания не было.'));
+    const masterName = [booking.masterFirstName, booking.masterLastName].filter(Boolean).join(' ');
+    summary.append(catalogButton('btn full ghost', 'Открыть чат', () => openBookingChat(receipt.bookingId, masterName)));
     summary.append(catalogButton('btn full', 'К записи', () => showScreen('bookings', receipt.bookingId)));
     content.replaceChildren(summary);
     heading.focus();

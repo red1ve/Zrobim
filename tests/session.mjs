@@ -53,7 +53,7 @@ async function page(persistent, tab = new Map(), profileFailure = false) {
     window: { innerWidth: 390, innerHeight: 844, scrollTo() {}, addEventListener: (name, handler) => { events[name] = handler; } },
     localStorage: storage(persistent), sessionStorage: storage(tab),
     requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, AbortController, URLSearchParams,
-    initNotifications() {}, refreshNotificationBadge() {},
+    initNotifications() {}, refreshNotificationBadge() {}, closeBookingChat() {},
     FormData: class { constructor(form) { return Object.entries(form.fields); } },
     fetch: async (path, options) => {
       requests.push([path, options]);

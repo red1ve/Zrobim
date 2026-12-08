@@ -643,6 +643,15 @@
   button.catalog-slot { font: inherit; color: var(--text); cursor: pointer; }
   button.catalog-slot:hover { border-color: var(--accent); }
   .booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chat-panel { max-width: 100%; }
+  .chat-log { display: grid; gap: 10px; max-height: 45vh; overflow-y: auto; margin-block: 12px; }
+  .chat-bubble { width: fit-content; max-width: 90%; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.09); }
+  .chat-bubble.mine { justify-self: end; background: rgba(168,85,247,.22); }
+  .chat-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .chat-meta { font-size: .8rem; color: var(--text-dim); margin-bottom: 4px; }
+  #chat-text { resize: vertical; }
+  #chat-text:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #chat-send { min-height: 48px; }
   .booking-item .info { overflow-wrap: anywhere; }
   .nav-item[hidden] { display: none; }
   .cabinet-card { max-width: 100%; margin-bottom: 12px; }
@@ -863,6 +872,29 @@
   </div>
 </div>
 
+<div class="screen" id="screen-chat" style="padding:0">
+  <div class="top-bar">
+    <h2 id="chat-title" tabindex="-1">Чат по записи</h2>
+    <div class="actions">
+      <button class="btn sm ghost" type="button" id="chat-back">К записям</button>
+    </div>
+  </div>
+  <div class="app-page">
+    <section class="card chat-panel" aria-labelledby="chat-title">
+      <p class="catalog-name" id="chat-partner"></p>
+      <div class="chat-log" id="chat-log" role="log" aria-label="Сообщения" tabindex="0"></div>
+      <form id="chat-form" method="post" hidden>
+        <div class="field">
+          <label for="chat-text">Сообщение</label>
+          <textarea id="chat-text" name="text" rows="2" maxlength="4000" required aria-describedby="chat-status"></textarea>
+        </div>
+        <button class="btn full" type="submit" id="chat-send">Отправить</button>
+      </form>
+      <p class="catalog-description" role="status" id="chat-status"></p>
+    </section>
+  </div>
+</div>
+
 <div class="screen" id="screen-profile" style="padding:0">
   <div class="top-bar">
     <h2>Профиль</h2>
@@ -941,6 +973,7 @@
 <script src="/favorites.js"></script>
 <script src="/demo-payment.js"></script>
 <script src="/subscription.js"></script>
+<script src="/chat.js"></script>
 <script src="/app.js"></script>
 <script src="/cabinet.js"></script>
 </body>

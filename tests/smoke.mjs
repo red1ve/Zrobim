@@ -96,6 +96,7 @@ async function main() {
   const [profile] = await expect(categoryRoute, 200);
   assert.equal(profile.id, masterId);
   assert.equal(profile.publicAddress, null);
+  assert.equal(profile.demoRating, null, 'A real account must not get a fictional rating');
   const minsk = new URLSearchParams({ city: 'Минск' });
   const brest = new URLSearchParams({ city: 'Брест' });
   const localCategory = (await expect('/api/catalog/categories?' + minsk, 200)).find(row => row.id === category.id);
@@ -109,6 +110,9 @@ async function main() {
 
   const favorite = '/api/favorites/' + masterId;
   await expect(favorite, 204, { token: first.accessToken, method: 'PUT' });
+  const favorites = await expect('/api/favorites', 200, { token: first.accessToken });
+  assert.equal(favorites.items[0].master.id, masterId);
+  assert.equal(favorites.items[0].master.demoRating, null);
   assert.deepEqual(await expect(favorite, 200, { token: second.accessToken }), { isFavorite: false });
   await expect(favorite, 204, { token: first.accessToken, method: 'DELETE' });
   const calendar = await expect('/api/master/calendar', 200, { token: mt });
@@ -129,10 +133,14 @@ async function main() {
   const other = clientTokens[1 - winner];
   const masterAction = (id, action) => '/api/master/bookings/' + id + '/' + action;
   const payment = '/api/bookings/' + booking.id + '/demo-payment';
+  const chat = '/api/bookings/' + booking.id + '/chat';
+  await expect(chat, 401);
+  await expect(chat, 404, { token: client });
   await expect(payment, 409, { token: client, body: { method: 'CARD' } });
   await expect(payment, 404, { token: other, body: { method: 'CARD' } });
   await expect(masterAction(booking.id, 'accept'), 403, { token: client, method: 'POST' });
   await expect(masterAction(booking.id, 'accept'), 204, { token: mt, method: 'POST' });
+  await expect(chat, 404, { token: mt, body: { text: 'Before payment' } });
   assert.equal((await getBookings(client))[0].canPayDemo, true);
   assert.deepEqual(await getBookings(other), []);
   await expect(payment, 400, { token: client, body: { method: 'UNKNOWN' } });
@@ -151,6 +159,30 @@ async function main() {
   await expect(readPath, 404, { token: other, method: 'POST' });
   await expect(readPath, 204, { token: client, method: 'POST' });
   console.log('PASS: concurrent booking, ownership, acceptance, notifications and idempotent demo payment');
+
+  await expect(chat, 403, { token: at });
+  await expect(chat, 404, { token: other });
+  await expect(chat, 404, { token: other, body: { text: 'Outside the conversation' } });
+  await expect(chat, 400, { token: client, body: { text: '   ' } });
+  assert.deepEqual((await expect(chat, 200, { token: mt })).messages, []);
+  const [question, answer] = await Promise.all([
+    expect(chat, 200, { token: client, body: { text: '  Встречаемся в назначенное время?  ' } }),
+    expect(chat, 200, { token: mt, body: { text: 'Да, всё в силе.' } })
+  ]);
+  assert.equal(question.text, 'Встречаемся в назначенное время?');
+  for (const [token, ownId] of [[client, question.id], [mt, answer.id]]) {
+    const { messages } = await expect(chat, 200, { token });
+    assert.equal(messages.length, 2);
+    assert.deepEqual(messages.filter(message => message.isMine).map(message => message.id), [ownId]);
+  }
+  const weeks = await Promise.all([0, 1].map(weekOffset =>
+    expect('/api/master/calendar?weekOffset=' + weekOffset, 200, { token: mt })));
+  const days = weeks.flatMap(week => week.days);
+  assert.ok(days.every(day => day.workStart === '09:00:00' && day.workEnd === '18:00:00'));
+  assert.ok(days.flatMap(day => day.entries).some(entry => entry.bookingId === booking.id &&
+    entry.status === 'CONFIRMED' && entry.startAt === booking.startAt));
+  assert.ok(!(await expect(slotsPath, 200)).slots.some(slot => slot.startAt === booking.startAt));
+  console.log('PASS: private two-way chat and paid booking displayed in the master calendar');
 
   const nextSlot = (await expect(slotsPath, 200)).slots[0];
   const secondBody = { ...bookingBody, startAt: nextSlot.startAt };
